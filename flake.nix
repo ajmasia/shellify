@@ -47,7 +47,7 @@
 
           src = ./.;
 
-          vendorHash = "sha256-UFLy0O2HuxlnX3WcrmOa1MR5dh2hlaZnyqFDI/GJajA=";
+          vendorHash = "sha256-dP7PUaHAe7NwrHXBH0UtHpL1yRlgaxYrVX8gJJXEH4E=";
 
           nativeBuildInputs = with pkgs; [
             installShellFiles

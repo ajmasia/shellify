@@ -12,7 +12,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': 'http://localhost:3777',
+      // The API only accepts its own page: keep the browser's Host, so it matches the Origin
+      '/api': { target: 'http://localhost:3777', changeOrigin: false },
     },
   },
 })

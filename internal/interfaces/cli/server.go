@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -54,7 +55,7 @@ func init() {
 	serverCmd.AddCommand(serverStatusCmd)
 
 	serverCmd.Flags().IntP("port", "p", 3777, "Port to listen on")
-	serverCmd.Flags().StringP("host", "H", "localhost", "Host to bind to")
+	serverCmd.Flags().StringP("host", "H", "localhost", "Host to bind to: localhost, 127.0.0.1 or ::1")
 	serverCmd.Flags().BoolP("open", "o", false, "Open browser automatically")
 	serverCmd.Flags().StringP("static", "s", "", "Path to static files directory")
 	serverCmd.Flags().BoolP("daemon", "d", false, "Run in background (daemon mode)")
@@ -66,6 +67,10 @@ func runServer(cmd *cobra.Command, args []string) error {
 	openBrowser, _ := cmd.Flags().GetBool("open")
 	staticDir, _ := cmd.Flags().GetString("static")
 	daemon, _ := cmd.Flags().GetBool("daemon")
+
+	if err := httpserver.ValidateHost(host); err != nil {
+		return err
+	}
 
 	// If daemon mode, fork the process
 	if daemon {
@@ -119,7 +124,7 @@ func runServer(cmd *cobra.Command, args []string) error {
 
 	// Open browser if requested
 	if openBrowser {
-		url := fmt.Sprintf("http://%s:%d", host, port)
+		url := "http://" + srv.Addr()
 		openURL(url)
 	}
 
@@ -222,7 +227,7 @@ func startDaemon(port int, host, staticDir string, openBrowser bool) error {
 	}
 
 	fmt.Printf("Server started in background (PID: %d)\n", cmd.Process.Pid)
-	fmt.Printf("URL: http://%s:%d\n", host, port)
+	fmt.Printf("URL: http://%s\n", net.JoinHostPort(host, strconv.Itoa(port)))
 	fmt.Println("Use 'sfy server stop' to stop the server")
 
 	return nil
