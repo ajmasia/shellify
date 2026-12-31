@@ -2,7 +2,10 @@ package multiplexer
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
+	"slices"
+	"strings"
 )
 
 // supportedTerminals is the ordered list of terminal emulators to check.
@@ -60,6 +63,11 @@ func OpenTerminalWithCommand(terminal, command string, args ...string) error {
 	default:
 		return fmt.Errorf("unsupported terminal: %s", terminal)
 	}
+
+	// The new terminal is not inside the tmux this process may have been started from.
+	cmd.Env = slices.DeleteFunc(os.Environ(), func(v string) bool {
+		return strings.HasPrefix(v, "TMUX=") || strings.HasPrefix(v, "TMUX_PANE=")
+	})
 
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("starting terminal: %w", err)

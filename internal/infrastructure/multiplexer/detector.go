@@ -2,7 +2,11 @@
 package multiplexer
 
 import (
+	"fmt"
 	"os/exec"
+	"regexp"
+	"strconv"
+	"strings"
 
 	"github.com/ajmasia/shellify/internal/domain"
 )
@@ -59,6 +63,38 @@ func (a MultiplexerAvailability) GetPath(m domain.MultiplexerType) string {
 	default:
 		return ""
 	}
+}
+
+// The oldest tmux that takes the variables of a session (new-session -e).
+const minTmuxMajor, minTmuxMinor = 3, 2
+
+var tmuxVersion = regexp.MustCompile(`(\d+)\.(\d+)`)
+
+// CheckVersion returns an error when the installed multiplexer is too old to launch sessions.
+func CheckVersion(m domain.MultiplexerType) error {
+	if m != domain.MultiplexerTmux {
+		return nil
+	}
+	out, err := exec.Command("tmux", "-V").Output()
+	if err != nil {
+		return fmt.Errorf("reading the tmux version: %w", err)
+	}
+	return checkTmuxVersion(strings.TrimSpace(string(out)))
+}
+
+// checkTmuxVersion takes what tmux -V prints. A build with no number, such as
+// "tmux master", is taken as recent.
+func checkTmuxVersion(version string) error {
+	found := tmuxVersion.FindStringSubmatch(version)
+	if found == nil {
+		return nil
+	}
+	major, _ := strconv.Atoi(found[1])
+	minor, _ := strconv.Atoi(found[2])
+	if major > minTmuxMajor || (major == minTmuxMajor && minor >= minTmuxMinor) {
+		return nil
+	}
+	return fmt.Errorf("%s is too old: shellify needs tmux %d.%d or later", version, minTmuxMajor, minTmuxMinor)
 }
 
 // GetInstallInstructions returns installation instructions for a multiplexer.

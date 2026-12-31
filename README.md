@@ -288,7 +288,7 @@ The `config.json` file stores application settings:
 
 - Go 1.24+
 - Node.js 22+ (for GUI)
-- tmux or zellij (for testing)
+- tmux 3.2+ or zellij (for testing)
 - golangci-lint (for linting)
 - goreleaser (for releases)
 

@@ -9,10 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- tmux 3.2 or later is needed to launch sessions; with an older one, `sfy session launch` says so and starts nothing
+- From inside tmux, the `postCommands` of a session do not run, as nothing says when you leave it
 - The files of a release no longer have the version in their names, such as `shellify_darwin_arm64.tar.gz`
 
 ### Fixed
 
+- The variables of a session (`env`) reach every pane, also when tmux was already running
+- Pane commands run as they are written: `$VAR`, backticks and `$(...)` are left to the pane's shell
+- From inside tmux, `sfy session launch` and `attach` switch to the session instead of failing
 - The download links in the README work again, and always give the latest release
 
 ## [0.10.6] - 2026-12-31

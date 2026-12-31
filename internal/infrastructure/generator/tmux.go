@@ -2,6 +2,8 @@ package generator
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/ajmasia/shellify/internal/domain"
@@ -52,18 +54,21 @@ func (g *TmuxGenerator) resolvePaneDir(pane *domain.Pane) string {
 	return dir
 }
 
+// buildInlineCommand returns the arguments that make tmux run cmd in the user's
+// interactive shell, where their aliases are, and leave a shell open after it.
+// tmux runs several arguments as they are, with no shell of its own in between,
+// so single quotes are all it takes for cmd to arrive as it was written. The line
+// break keeps a comment or an & at its end apart from what follows.
 func buildInlineCommand(cmd string) string {
 	if cmd == "" {
 		return ""
 	}
-	// Single quotes must use '\'' (exit-single-quote, escaped-quote, re-enter-single-quote)
-	// because inside the outer double-quoted shell string, \' is not a valid escape for '.
-	// Double quotes must be escaped as \" to avoid ending the outer double-quoted string.
-	// $SHELL is expanded at script runtime so aliases and functions from the user's rc file
-	// are available via the -i (interactive) flag.
-	escaped := strings.ReplaceAll(cmd, `'`, `'\''`)
-	escaped = strings.ReplaceAll(escaped, `"`, `\"`)
-	return fmt.Sprintf(`"$SHELL -i -c '%s; exec $SHELL'"`, escaped)
+	return `"$SHELL" -i -c ` + shellQuote(cmd+"\nexec \"$SHELL\"")
+}
+
+// shellQuote quotes s as a single word that the shell does not expand.
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 func (g *TmuxGenerator) Generate(session domain.Session) (string, error) {
@@ -111,8 +116,8 @@ func (g *TmuxGenerator) Generate(session domain.Session) (string, error) {
 	// Environment variables
 	if len(session.Environment) > 0 {
 		lines = append(lines, "# Environment variables")
-		for key, value := range session.Environment {
-			lines = append(lines, fmt.Sprintf(`export %s="%s"`, key, value))
+		for _, key := range slices.Sorted(maps.Keys(session.Environment)) {
+			lines = append(lines, fmt.Sprintf(`export %s="%s"`, key, session.Environment[key]))
 		}
 		lines = append(lines, "")
 	}
@@ -122,6 +127,12 @@ func (g *TmuxGenerator) Generate(session domain.Session) (string, error) {
 		lines = append(lines, "# Pre-session commands")
 		lines = append(lines, session.PreCommands...)
 		lines = append(lines, "")
+	}
+
+	// A running tmux server has its own environment, so the session is given these.
+	sessionEnv := `-e "WORKING_DIR=$WORKING_DIR"`
+	for _, key := range slices.Sorted(maps.Keys(session.Environment)) {
+		sessionEnv += fmt.Sprintf(` -e "%s=$%s"`, key, key)
 	}
 
 	if len(session.Windows) == 0 {
@@ -143,8 +154,8 @@ func (g *TmuxGenerator) Generate(session domain.Session) (string, error) {
 
 	lines = append(lines, "# Create session with first window (using detected terminal size)")
 	newSessionLine := fmt.Sprintf(
-		`tmux new-session -d -s "%s" -n "%s" -c "%s" -x "$TERM_COLS" -y "$TERM_LINES"`,
-		session.SessionName, firstWindow.Name, firstPaneDir,
+		`tmux new-session -d -s "%s" -n "%s" -c "%s" -x "$TERM_COLS" -y "$TERM_LINES" %s`,
+		session.SessionName, firstWindow.Name, firstPaneDir, sessionEnv,
 	)
 	if firstPaneCmd != "" {
 		newSessionLine += " " + firstPaneCmd
@@ -200,8 +211,15 @@ func (g *TmuxGenerator) Generate(session domain.Session) (string, error) {
 	lines = append(lines, fmt.Sprintf(`tmux select-pane -t "%s:%s.$PANE_BASE"`, session.SessionName, defaultWindow.Name))
 	lines = append(lines, "")
 
-	// Attach to session
-	lines = append(lines, "# Attach to session")
+	// Inside tmux there is no attaching: the client moves to the session, and nothing
+	// says when it leaves, so the post-commands have no moment to run.
+	lines = append(lines, "# Go to the session")
+	lines = append(lines, `if [ -n "$TMUX" ]; then`)
+	if len(session.PostCommands) > 0 {
+		lines = append(lines, `    echo "Launched from inside tmux: the session's postCommands will not run"`)
+	}
+	lines = append(lines, fmt.Sprintf(`    exec tmux switch-client -t "=%s"`, session.SessionName))
+	lines = append(lines, "fi")
 	lines = append(lines, fmt.Sprintf(`tmux attach-session -t "%s"`, session.SessionName))
 
 	// Post-commands
