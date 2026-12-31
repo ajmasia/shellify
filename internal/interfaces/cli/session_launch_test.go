@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -274,12 +275,12 @@ func newShellEnv(t *testing.T, shell string) *launchEnv {
 	return e
 }
 
-// ctrlC stops the sleep a pane runs, once it runs.
+// ctrlC stops the sleep a pane runs, once it is in the foreground (a + in its state).
 func (e *launchEnv) ctrlC(pane string) {
 	e.t.Helper()
 	e.eventually(pane+" running", func() bool {
-		out, _ := e.run(e.tested, "sh", "-c", `ps -o args= -t "$(tmux display-message -p -t `+pane+` '#{pane_tty}')"`)
-		return strings.Contains("\n"+out, "\nsleep 100")
+		out, _ := e.run(e.tested, "sh", "-c", `ps -o stat=,args= -t "$(tmux display-message -p -t `+pane+` '#{pane_tty}')"`)
+		return regexp.MustCompile(`(?m)^\S*\+\S*\s+sleep 100$`).MatchString(out)
 	})
 	e.must(e.tested, "tmux", "send-keys", "-t", pane, "C-c")
 }
@@ -299,6 +300,8 @@ func TestCtrlCLeavesAShellInThePane(t *testing.T) {
 	for _, shell := range testShells {
 		t.Run(shell, func(t *testing.T) {
 			e := newShellEnv(t, shell)
+			server := "#!/bin/sh\ntrap 'kill $!; exit 0' INT\nsleep 100 &\nwait\n"
+			require.NoError(t, os.WriteFile(filepath.Join(e.dir, "server"), []byte(server), 0o700))
 			e.create(`
 name: stop
 workingDirectory: "{dir}/work"
@@ -312,15 +315,27 @@ windows:
   - name: loop
     panes:
       - command: while true; do sleep 100; done
+  - name: cleanup
+    panes:
+      - command: "{dir}/server; touch {dir}/cleaned"
+  - name: fg
+    panes:
+      - command: sleep 100 & sleep 0.2; fg; touch {dir}/fg-ended
 `)
 			e.inTerminal("launch", e.sfy+" session launch stop -p demo")
 			e.clientIsOn("demo_stop")
 
-			for window, want := range map[string]string{"single": "/work -\n", "chain": "/work/sub kept\n", "loop": "/work -\n"} {
+			shells := map[string]string{"single": "/work -\n", "chain": "/work/sub kept\n", "cleanup": "/work -\n", "fg": "/work -\n"}
+			if shell == "/bin/zsh" {
+				// bash ends with the loop, and the pane closes.
+				shells["loop"] = "/work -\n"
+			}
+			for window, want := range shells {
 				e.ctrlC("demo_stop:" + window)
 				e.typed("demo_stop:"+window, `echo "$PWD ${FOO:--}"`, "after-"+window, e.dir+want)
 			}
 			assert.NoFileExists(t, filepath.Join(e.dir, "chain"))
+			e.hasFile("cleaned", "")
 		})
 	}
 }

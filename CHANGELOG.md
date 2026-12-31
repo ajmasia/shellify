@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The variables of a session (`env`) reach every pane, also when tmux was already running
 - Pane commands run as they are written: `$VAR`, backticks and `$(...)` are left to the pane's shell
 - From inside tmux, `sfy session launch` and `attach` switch to the session instead of failing
-- Stopping a pane command with Ctrl+C always leaves a shell open: with zsh, and with bash in a loop, the pane closed
+- With zsh, stopping a pane command with Ctrl+C leaves a shell open, as bash does, instead of closing the pane
 - Variables of a session can use one another, whatever their order
 - The download links in the README work again, and always give the latest release
 
