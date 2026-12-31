@@ -319,6 +319,9 @@ windows:
   - name: loop
     panes:
       - command: while true; do sleep 100; done
+  - name: strict
+    panes:
+      - command: set -u; while true; do sleep 100; done
   - name: cleanup
     panes:
       - command: "{dir}/server; touch {dir}/cleaned"
@@ -329,7 +332,7 @@ windows:
 			e.inTerminal("launch", e.sfy+" session launch stop -p demo")
 			e.clientIsOn("demo_stop")
 
-			shells := map[string]string{"single": "/work -\n", "chain": "/work/sub kept\n", "cleanup": "/work -\n", "fg": "/work -\n", "loop": "/work -\n"}
+			shells := map[string]string{"single": "/work -\n", "chain": "/work/sub kept\n", "cleanup": "/work -\n", "fg": "/work -\n", "loop": "/work -\n", "strict": "/work -\n"}
 			for window, want := range shells {
 				e.ctrlC("demo_stop:" + window)
 				e.typed("demo_stop:"+window, `echo "$PWD ${FOO:--}"`, "after-"+window, e.dir+want)

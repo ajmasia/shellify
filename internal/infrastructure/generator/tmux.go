@@ -66,7 +66,7 @@ func (g *TmuxGenerator) resolvePaneDir(pane *domain.Pane) string {
 const keepShell = `case "$SHELL" in
     */zsh) KEEP_SHELL="trap 'exec $SHELL' INT" ;;
     */bash) KEEP_SHELL='function exit { set -- "${1-$?}"; SFY_EXIT=1; builtin exit "$1"; }
-trap "[ \$? = 1 ] && [ -z \"\$SFY_EXIT\" ] && exec \"\$SHELL\"" EXIT' ;;
+trap "[ \$? = 1 ] && [ -z \"\${SFY_EXIT:-}\" ] && exec \"\$SHELL\"" EXIT' ;;
     *) KEEP_SHELL=: ;;
 esac`
 
