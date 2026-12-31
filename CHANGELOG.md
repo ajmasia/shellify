@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.6] - 2026-12-31
+
 ### Security
 
 - The HTTP API only answers requests from its own GUI and from tools on the same machine: a foreign `Host` or `Origin` gets a 403, and changes must be sent as `application/json`
