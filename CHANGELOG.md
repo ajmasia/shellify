@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The files of a release no longer have the version in their names, such as `shellify_darwin_arm64.tar.gz`
+
+### Fixed
+
+- The download links in the README work again, and always give the latest release
+
 ## [0.10.6] - 2026-12-31
 
 ### Security

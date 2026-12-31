@@ -61,8 +61,13 @@ git commit -m "chore: release vX.Y.Z"
 ### 5. Tag and Push
 
 ```bash
-git tag vX.Y.Z
 git push origin main
+```
+
+Wait until CI has passed on `main`, then tag that commit:
+
+```bash
+git tag -m "chore: release vX.Y.Z" vX.Y.Z
 git push origin vX.Y.Z
 ```
 
@@ -70,11 +75,12 @@ git push origin vX.Y.Z
 
 Once the tag is pushed, GitHub Actions will automatically:
 
-1. Run tests and linting
-2. Build the GUI
-3. Build binaries for all platforms
-4. Create a GitHub Release with artifacts
-5. Generate changelog from commits
+1. Build the GUI
+2. Build binaries for all platforms
+3. Create a GitHub Release with artifacts
+4. Generate changelog from commits
+
+It does not run the tests: CI on `main` must have passed before you push the tag.
 
 ## Release Artifacts
 
@@ -89,17 +95,20 @@ Once the tag is pushed, GitHub Actions will automatically:
 
 - `tar.gz`: Universal archive
 - `.deb`: Debian/Ubuntu package
-- `.rpm`: Fedora/RHEL package
 
 ### Binary Naming
 
 ```
-shellify_<version>_<os>_<arch>.tar.gz
+shellify_<os>_<arch>.tar.gz
+shellify_<arch>.deb
 
 Examples:
-shellify_0.8.0_linux_amd64.tar.gz
-shellify_0.8.0_darwin_arm64.tar.gz
+shellify_linux_amd64.tar.gz
+shellify_darwin_arm64.tar.gz
+shellify_amd64.deb
 ```
+
+The names have no version, so that the links to `releases/latest/download/` in the README always work.
 
 ## Hotfix Process
 
