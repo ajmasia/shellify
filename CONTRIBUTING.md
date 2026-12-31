@@ -47,8 +47,8 @@ Feature requests are welcome! Please:
 
 ### Prerequisites
 
-- Go 1.23+
-- Node.js 20+
+- Go 1.24+
+- Node.js 22+
 - tmux or zellij (for testing)
 
 ### Getting Started

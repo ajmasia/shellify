@@ -14,7 +14,7 @@
 [![Release](https://github.com/ajmasia/shellify/actions/workflows/release.yml/badge.svg)](https://github.com/ajmasia/shellify/actions/workflows/release.yml)
 [![GitHub release](https://img.shields.io/github/v/release/ajmasia/shellify?logo=github)](https://github.com/ajmasia/shellify/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Go](https://img.shields.io/badge/Go-1.23+-00ADD8?logo=go&logoColor=white)](https://golang.org/)
+[![Go](https://img.shields.io/badge/Go-1.24+-00ADD8?logo=go&logoColor=white)](https://golang.org/)
 [![React](https://img.shields.io/badge/React-19.x-61DAFB?logo=react&logoColor=white)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
@@ -46,11 +46,11 @@ Download the latest release for your platform from [GitHub Releases](https://git
 
 ```bash
 # Download and install (amd64)
-curl -LO https://github.com/ajmasia/shellify/releases/latest/download/shellify_amd64.deb
+curl -fLO https://github.com/ajmasia/shellify/releases/latest/download/shellify_amd64.deb
 sudo dpkg -i shellify_amd64.deb
 
 # Or for arm64
-curl -LO https://github.com/ajmasia/shellify/releases/latest/download/shellify_arm64.deb
+curl -fLO https://github.com/ajmasia/shellify/releases/latest/download/shellify_arm64.deb
 sudo dpkg -i shellify_arm64.deb
 ```
 
@@ -58,23 +58,25 @@ sudo dpkg -i shellify_arm64.deb
 
 ```bash
 # Linux (amd64)
-curl -LO https://github.com/ajmasia/shellify/releases/latest/download/shellify_linux_amd64.tar.gz
-tar -xzf shellify_linux_amd64.tar.gz
+curl -fLO https://github.com/ajmasia/shellify/releases/latest/download/shellify_linux_amd64.tar.gz
+tar -xzf shellify_linux_amd64.tar.gz sfy
 sudo mv sfy /usr/local/bin/
 
 # Linux (arm64)
-curl -LO https://github.com/ajmasia/shellify/releases/latest/download/shellify_linux_arm64.tar.gz
-tar -xzf shellify_linux_arm64.tar.gz
+curl -fLO https://github.com/ajmasia/shellify/releases/latest/download/shellify_linux_arm64.tar.gz
+tar -xzf shellify_linux_arm64.tar.gz sfy
 sudo mv sfy /usr/local/bin/
 
 # macOS (Intel)
-curl -LO https://github.com/ajmasia/shellify/releases/latest/download/shellify_darwin_amd64.tar.gz
-tar -xzf shellify_darwin_amd64.tar.gz
+curl -fLO https://github.com/ajmasia/shellify/releases/latest/download/shellify_darwin_amd64.tar.gz
+tar -xzf shellify_darwin_amd64.tar.gz sfy
+sudo mkdir -p /usr/local/bin
 sudo mv sfy /usr/local/bin/
 
 # macOS (Apple Silicon)
-curl -LO https://github.com/ajmasia/shellify/releases/latest/download/shellify_darwin_arm64.tar.gz
-tar -xzf shellify_darwin_arm64.tar.gz
+curl -fLO https://github.com/ajmasia/shellify/releases/latest/download/shellify_darwin_arm64.tar.gz
+tar -xzf shellify_darwin_arm64.tar.gz sfy
+sudo mkdir -p /usr/local/bin
 sudo mv sfy /usr/local/bin/
 ```
 

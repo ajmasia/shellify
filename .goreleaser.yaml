@@ -25,10 +25,12 @@ builds:
 
 archives:
   - format: tar.gz
-    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    # No version in the names: the README links to releases/latest/download/<name>
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
 
 nfpms:
   - package_name: shellify
+    file_name_template: "{{ .ProjectName }}_{{ .Arch }}"
     vendor: Antonio Jose Masia
     homepage: https://github.com/ajmasia/shellify
     maintainer: Antonio Jose Masia <ajmasia@gmail.com>
