@@ -88,3 +88,12 @@ func TestGetInstallInstructions(t *testing.T) {
 	unknownInstructions := GetInstallInstructions(domain.MultiplexerType("unknown"))
 	assert.Equal(t, "Unknown multiplexer", unknownInstructions)
 }
+
+func TestCheckTmuxVersion(t *testing.T) {
+	for _, version := range []string{"tmux 3.2", "tmux 3.3a", "tmux 3.10", "tmux 4.0", "tmux next-3.6", "tmux master"} {
+		assert.NoError(t, checkTmuxVersion(version), version)
+	}
+	for _, version := range []string{"tmux 1.8", "tmux 2.9a", "tmux 3.1c"} {
+		assert.ErrorContains(t, checkTmuxVersion(version), version+" is too old: shellify needs tmux 3.2 or later")
+	}
+}

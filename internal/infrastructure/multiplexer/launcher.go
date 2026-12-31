@@ -109,14 +109,18 @@ func (l *Launcher) LaunchZellijDetached(sessionName, scriptContent string) error
 	return OpenTerminalWithCommand(l.terminal, "bash", scriptPath)
 }
 
-// AttachTmux attaches to an existing tmux session.
+// AttachTmux attaches to an existing tmux session, or moves the client to it from inside tmux.
 // This replaces the current process.
 func (l *Launcher) AttachTmux(sessionName string) error {
 	tmuxPath, err := exec.LookPath("tmux")
 	if err != nil {
 		return fmt.Errorf("tmux not found: %w", err)
 	}
-	return syscall.Exec(tmuxPath, []string{"tmux", "attach-session", "-t", sessionName}, os.Environ())
+	action := "attach-session"
+	if os.Getenv("TMUX") != "" {
+		action = "switch-client"
+	}
+	return syscall.Exec(tmuxPath, []string{"tmux", action, "-t", "=" + sessionName}, os.Environ())
 }
 
 // AttachZellij attaches to an existing zellij session.

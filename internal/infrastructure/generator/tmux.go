@@ -2,6 +2,9 @@ package generator
 
 import (
 	"fmt"
+	"maps"
+	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/ajmasia/shellify/internal/domain"
@@ -52,18 +55,69 @@ func (g *TmuxGenerator) resolvePaneDir(pane *domain.Pane) string {
 	return dir
 }
 
+// keepShell sets what each pane's shell runs before its command, so that Ctrl+C
+// stops the command and leaves a shell instead of closing the pane. zsh always ends with
+// the command. bash ends with some, which depend on its version: it then runs its EXIT
+// trap with status 1. An exit in the command may do so too, and has to close the pane, so
+// it leaves a mark. BASH_COMMAND does not tell them apart: with a .bashrc, bash 5 keeps
+// its last command there.
+//
+// Neither touches what follows a server that closes in order on Ctrl+C, nor fg.
+const keepShell = `case "$SHELL" in
+    */zsh) KEEP_SHELL="trap 'exec $SHELL' INT" ;;
+    */bash) KEEP_SHELL='function exit { set -- "${1-$?}"; SFY_EXIT=1; builtin exit "$1"; }
+trap "[ \$? = 1 ] && [ -z \"\${SFY_EXIT:-}\" ] && exec \"\$SHELL\"" EXIT' ;;
+    *) KEEP_SHELL=: ;;
+esac`
+
+// buildInlineCommand returns the arguments that make tmux run cmd in the user's
+// interactive shell, where their aliases are, and leave a shell open after it.
+//
+// tmux runs several arguments as they are, with no shell of its own in between, so
+// single quotes are all it takes for cmd to arrive as it was written. The shell that
+// stays replaces the one that ran cmd, and so keeps its folder and its variables.
 func buildInlineCommand(cmd string) string {
 	if cmd == "" {
 		return ""
 	}
-	// Single quotes must use '\'' (exit-single-quote, escaped-quote, re-enter-single-quote)
-	// because inside the outer double-quoted shell string, \' is not a valid escape for '.
-	// Double quotes must be escaped as \" to avoid ending the outer double-quoted string.
-	// $SHELL is expanded at script runtime so aliases and functions from the user's rc file
-	// are available via the -i (interactive) flag.
-	escaped := strings.ReplaceAll(cmd, `'`, `'\''`)
-	escaped = strings.ReplaceAll(escaped, `"`, `\"`)
-	return fmt.Sprintf(`"$SHELL -i -c '%s; exec $SHELL'"`, escaped)
+	return `"$SHELL" -i -c "$KEEP_SHELL"'` + "\n" + escapeQuotes(cmd) + "\nexec '\"$SHELL\""
+}
+
+// escapeQuotes makes s fit inside single quotes, where the shell expands nothing.
+func escapeQuotes(s string) string {
+	return strings.ReplaceAll(s, "'", `'\''`)
+}
+
+var variableUse = regexp.MustCompile(`\$\{?([A-Za-z_][A-Za-z0-9_]*)`)
+
+// exportOrder returns the names of the variables so that each one comes after those
+// its value uses, and by name otherwise.
+func exportOrder(env map[string]string) []string {
+	order := make([]string, 0, len(env))
+	seen := make(map[string]bool, len(env))
+
+	var add func(name string)
+	add = func(name string) {
+		value, ok := env[name]
+		if !ok || seen[name] {
+			return
+		}
+		seen[name] = true
+		for _, used := range variableUse.FindAllStringSubmatch(value, -1) {
+			add(used[1])
+		}
+		order = append(order, name)
+	}
+	for _, name := range slices.Sorted(maps.Keys(env)) {
+		add(name)
+	}
+	return order
+}
+
+// tmuxVariable returns the option that gives a session a variable of the script.
+// tmux takes a last ; as the end of its command, unless it is escaped.
+func tmuxVariable(name string) string {
+	return fmt.Sprintf(` -e "%s=${%s/%%;/\\;}"`, name, name)
 }
 
 func (g *TmuxGenerator) Generate(session domain.Session) (string, error) {
@@ -100,6 +154,8 @@ func (g *TmuxGenerator) Generate(session domain.Session) (string, error) {
 		"",
 	}
 
+	lines = append(lines, "# Leave a shell in the pane when Ctrl+C stops its command", keepShell, "")
+
 	// Kill existing session — use exact name match to avoid tmux prefix matching
 	lines = append(lines, "# Kill existing session if it exists (exact name match)")
 	lines = append(lines, fmt.Sprintf(
@@ -111,8 +167,8 @@ func (g *TmuxGenerator) Generate(session domain.Session) (string, error) {
 	// Environment variables
 	if len(session.Environment) > 0 {
 		lines = append(lines, "# Environment variables")
-		for key, value := range session.Environment {
-			lines = append(lines, fmt.Sprintf(`export %s="%s"`, key, value))
+		for _, key := range exportOrder(session.Environment) {
+			lines = append(lines, fmt.Sprintf(`export %s="%s"`, key, session.Environment[key]))
 		}
 		lines = append(lines, "")
 	}
@@ -122,6 +178,12 @@ func (g *TmuxGenerator) Generate(session domain.Session) (string, error) {
 		lines = append(lines, "# Pre-session commands")
 		lines = append(lines, session.PreCommands...)
 		lines = append(lines, "")
+	}
+
+	// A running tmux server has its own environment, so the session is given these.
+	sessionEnv := tmuxVariable("WORKING_DIR")
+	for _, key := range exportOrder(session.Environment) {
+		sessionEnv += tmuxVariable(key)
 	}
 
 	if len(session.Windows) == 0 {
@@ -143,8 +205,8 @@ func (g *TmuxGenerator) Generate(session domain.Session) (string, error) {
 
 	lines = append(lines, "# Create session with first window (using detected terminal size)")
 	newSessionLine := fmt.Sprintf(
-		`tmux new-session -d -s "%s" -n "%s" -c "%s" -x "$TERM_COLS" -y "$TERM_LINES"`,
-		session.SessionName, firstWindow.Name, firstPaneDir,
+		`tmux new-session -d -s "%s" -n "%s" -c "%s" -x "$TERM_COLS" -y "$TERM_LINES"%s`,
+		session.SessionName, firstWindow.Name, firstPaneDir, sessionEnv,
 	)
 	if firstPaneCmd != "" {
 		newSessionLine += " " + firstPaneCmd
@@ -200,8 +262,15 @@ func (g *TmuxGenerator) Generate(session domain.Session) (string, error) {
 	lines = append(lines, fmt.Sprintf(`tmux select-pane -t "%s:%s.$PANE_BASE"`, session.SessionName, defaultWindow.Name))
 	lines = append(lines, "")
 
-	// Attach to session
-	lines = append(lines, "# Attach to session")
+	// Inside tmux there is no attaching: the client moves to the session, and nothing
+	// says when it leaves, so the post-commands have no moment to run.
+	lines = append(lines, "# Go to the session")
+	lines = append(lines, `if [ -n "$TMUX" ]; then`)
+	if len(session.PostCommands) > 0 {
+		lines = append(lines, `    echo "Launched from inside tmux: the session's postCommands will not run"`)
+	}
+	lines = append(lines, fmt.Sprintf(`    exec tmux switch-client -t "=%s"`, session.SessionName))
+	lines = append(lines, "fi")
 	lines = append(lines, fmt.Sprintf(`tmux attach-session -t "%s"`, session.SessionName))
 
 	// Post-commands

@@ -64,6 +64,9 @@ func (s *LauncherService) LaunchSession(projectID, sessionIDOrName string) error
 			session.TargetMultiplexer,
 			multiplexer.GetInstallInstructions(session.TargetMultiplexer))
 	}
+	if err := multiplexer.CheckVersion(session.TargetMultiplexer); err != nil {
+		return err
+	}
 
 	result, err := s.generatorSvc.GenerateSession(projectID, session.ID)
 	if err != nil {
@@ -93,6 +96,9 @@ func (s *LauncherService) LaunchSessionDetached(projectID, sessionIDOrName strin
 		return fmt.Errorf("%s is not installed.\n\n%s",
 			session.TargetMultiplexer,
 			multiplexer.GetInstallInstructions(session.TargetMultiplexer))
+	}
+	if err := multiplexer.CheckVersion(session.TargetMultiplexer); err != nil {
+		return err
 	}
 
 	result, err := s.generatorSvc.GenerateSession(projectID, session.ID)

@@ -49,7 +49,7 @@ Feature requests are welcome! Please:
 
 - Go 1.24+
 - Node.js 22+
-- tmux or zellij (for testing)
+- tmux 3.2+ or zellij (for testing)
 
 ### Getting Started
 
