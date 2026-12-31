@@ -3,12 +3,12 @@ import { IconButton } from '@/components/IconButton'
 import { Tooltip } from '@/components/Tooltip'
 import { Chip } from '@/components/Chip'
 import { DeleteIcon, EditIcon } from '@/components/Icons'
-import type { Session } from '@/domain'
+import type { SessionMetadata } from '@/domain'
 import styles from './SessionCard.module.css'
 
 interface SessionCardProps {
-  session: Session
-  onDelete: (session: Session) => void
+  session: SessionMetadata
+  onDelete: (session: SessionMetadata) => void
 }
 
 export function SessionCard({ session, onDelete }: SessionCardProps) {
@@ -32,8 +32,6 @@ export function SessionCard({ session, onDelete }: SessionCardProps) {
     return new Date(dateStr).toLocaleDateString()
   }
 
-  const windowCount = session.windows?.length ?? 0
-
   return (
     <article className={styles.card} onClick={handleClick}>
       <div className={styles.header}>
@@ -54,7 +52,9 @@ export function SessionCard({ session, onDelete }: SessionCardProps) {
       <h3 className={styles.name}>{session.name}</h3>
       {session.description && <p className={styles.description}>{session.description}</p>}
       <div className={styles.footer}>
-        <span className={styles.windows}>{windowCount} windows</span>
+        <span className={styles.windows}>
+          {session.windowCount} {session.windowCount === 1 ? 'window' : 'windows'}
+        </span>
         <span className={styles.date}>{formatDate(session.updatedAt)}</span>
       </div>
     </article>

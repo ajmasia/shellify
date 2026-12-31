@@ -25,6 +25,7 @@ type SessionMetadata struct {
 	Name              string          `json:"name"`
 	Description       string          `json:"description,omitempty"`
 	TargetMultiplexer MultiplexerType `json:"targetMultiplexer,omitempty"`
+	WindowCount       int             `json:"windowCount"`
 	CreatedAt         time.Time       `json:"createdAt"`
 	UpdatedAt         time.Time       `json:"updatedAt"`
 }
@@ -36,6 +37,7 @@ func (s *Session) ToMetadata() SessionMetadata {
 		Name:              s.Name,
 		Description:       s.Description,
 		TargetMultiplexer: s.TargetMultiplexer,
+		WindowCount:       s.CountWindows(),
 		CreatedAt:         s.CreatedAt,
 		UpdatedAt:         s.UpdatedAt,
 	}

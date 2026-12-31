@@ -4,6 +4,7 @@ import type {
   CreateProjectRequest,
   UpdateProjectRequest,
   Session,
+  SessionMetadata,
   CreateSessionRequest,
   UpdateSessionRequest,
 } from '@/domain'
@@ -63,7 +64,7 @@ export const api = {
         method: 'DELETE',
       }),
 
-    sessions: (projectId: string) => request<Session[]>(`/projects/${projectId}/sessions`),
+    sessions: (projectId: string) => request<SessionMetadata[]>(`/projects/${projectId}/sessions`),
   },
 
   // Sessions

@@ -184,7 +184,7 @@ func (h *ProjectHandler) Backup() http.HandlerFunc {
 		}
 
 		// Get full session data
-		var fullSessions []domain.Session
+		fullSessions := []domain.Session{}
 		for _, s := range sessions {
 			session, err := h.sessionSvc.GetSession(project.ID, s.ID)
 			if err != nil {
@@ -220,7 +220,7 @@ func (h *ProjectHandler) Restore() http.HandlerFunc {
 			return
 		}
 
-		var restored []string
+		restored := []string{}
 		for _, session := range req.Sessions {
 			input := application.CreateSessionInput{
 				Name:             session.Name,

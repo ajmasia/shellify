@@ -42,6 +42,7 @@ export interface SessionMetadata {
   name: string
   description?: string
   targetMultiplexer: MultiplexerType
+  windowCount: number
   createdAt: string
   updatedAt: string
 }

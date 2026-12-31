@@ -5,7 +5,7 @@ import { FAB } from '@/components/FAB'
 import { useModal } from '@/components/Modal'
 import { api } from '@/api'
 import { useUIStore } from '@/stores'
-import type { Session } from '@/domain'
+import type { SessionMetadata } from '@/domain'
 import { useSessions } from './useSessions'
 import { SessionCard } from './SessionCard'
 import styles from './SessionList.module.css'
@@ -91,7 +91,7 @@ export function SessionList() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [handleCreate])
 
-  const handleDelete = (session: Session) => {
+  const handleDelete = (session: SessionMetadata) => {
     openConfirmModal({
       title: 'Delete Session',
       message: (

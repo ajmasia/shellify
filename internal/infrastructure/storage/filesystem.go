@@ -186,7 +186,7 @@ func (s *Storage) ListSessions(projectID string) ([]domain.SessionMetadata, erro
 		return nil, fmt.Errorf("reading sessions directory: %w", err)
 	}
 
-	var sessions []domain.SessionMetadata
+	sessions := []domain.SessionMetadata{}
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
@@ -197,7 +197,11 @@ func (s *Storage) ListSessions(projectID string) ([]domain.SessionMetadata, erro
 			// Skip invalid sessions
 			continue
 		}
-		sessions = append(sessions, stored.SessionMetadata)
+
+		// Counted from the session: files saved by earlier versions have no count.
+		metadata := stored.SessionMetadata
+		metadata.WindowCount = stored.Session.CountWindows()
+		sessions = append(sessions, metadata)
 	}
 
 	// Sort by UpdatedAt descending

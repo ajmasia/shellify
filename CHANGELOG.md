@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `sfy server -H` only accepts `localhost`, `127.0.0.1` and `::1`; use an SSH tunnel to reach the server from another machine
 
+### Fixed
+
+- GUI: opening a project with no sessions no longer leaves a blank page, and each session card shows its real number of windows
+- The API lists of sessions answer an empty list, not `null`, when there are none
+
 ## [0.10.5] - 2026-05-22
 
 ### Changed
