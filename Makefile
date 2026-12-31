@@ -16,6 +16,9 @@ GOTEST := $(GOCMD) test
 GOFMT := gofmt
 GOMOD := $(GOCMD) mod
 
+# Where `go install` puts tools: GOBIN when set (as mise does), GOPATH/bin otherwise
+GOTOOLS_BIN = $(or $(shell $(GOCMD) env GOBIN),$(shell $(GOCMD) env GOPATH)/bin)
+
 # Ldflags for version injection
 LDFLAGS := -ldflags "-s -w \
 	-X github.com/ajmasia/shellify/internal/interfaces/cli.Version=$(VERSION) \
@@ -68,20 +71,20 @@ test-race:
 lint:
 	@if command -v golangci-lint >/dev/null 2>&1; then \
 		golangci-lint run ./...; \
-	elif test -f "$$(go env GOPATH)/bin/golangci-lint"; then \
-		"$$(go env GOPATH)/bin/golangci-lint" run ./...; \
+	elif test -f "$(GOTOOLS_BIN)/golangci-lint"; then \
+		"$(GOTOOLS_BIN)/golangci-lint" run ./...; \
 	else \
 		echo "Installing golangci-lint v1.62.2..." && \
 		go install github.com/golangci/golangci-lint/cmd/golangci-lint@v1.62.2 && \
-		"$$(go env GOPATH)/bin/golangci-lint" run ./...; \
+		"$(GOTOOLS_BIN)/golangci-lint" run ./...; \
 	fi
 
 ## fmt: Format code
 fmt:
 	@echo "Formatting code..."
 	$(GOFMT) -s -w .
-	@test -f "$$(go env GOPATH)/bin/goimports" || (echo "Installing goimports..." && go install golang.org/x/tools/cmd/goimports@latest)
-	@"$$(go env GOPATH)/bin/goimports" -w -local github.com/ajmasia/shellify .
+	@test -f "$(GOTOOLS_BIN)/goimports" || (echo "Installing goimports..." && go install golang.org/x/tools/cmd/goimports@latest)
+	@"$(GOTOOLS_BIN)/goimports" -w -local github.com/ajmasia/shellify .
 
 ## tidy: Tidy dependencies
 tidy:
@@ -107,8 +110,8 @@ version:
 
 ## release-snapshot: Build snapshot release locally
 release-snapshot:
-	@test -f "$$(go env GOPATH)/bin/goreleaser" || (echo "Installing goreleaser..." && go install github.com/goreleaser/goreleaser@latest)
-	@"$$(go env GOPATH)/bin/goreleaser" build --snapshot --clean
+	@test -f "$(GOTOOLS_BIN)/goreleaser" || (echo "Installing goreleaser..." && go install github.com/goreleaser/goreleaser@latest)
+	@"$(GOTOOLS_BIN)/goreleaser" build --snapshot --clean
 
 ## help: Show this help
 help:
