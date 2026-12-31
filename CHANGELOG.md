@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.7] - 2026-12-31
+
 ### Changed
 
 - tmux 3.2 or later is needed to launch sessions; with an older one, `sfy session launch` says so and starts nothing
