@@ -58,12 +58,15 @@ func (g *TmuxGenerator) resolvePaneDir(pane *domain.Pane) string {
 // keepShell sets what each pane's shell runs before its command, so that Ctrl+C
 // stops the command and leaves a shell instead of closing the pane. zsh always ends with
 // the command. bash ends with some, which depend on its version: it then runs its EXIT
-// trap with status 1, as an exit 1 in the command does, and that one has to close the pane.
+// trap with status 1. An exit in the command may do so too, and has to close the pane, so
+// it leaves a mark. BASH_COMMAND does not tell them apart: with a .bashrc, bash 5 keeps
+// its last command there.
 //
 // Neither touches what follows a server that closes in order on Ctrl+C, nor fg.
 const keepShell = `case "$SHELL" in
     */zsh) KEEP_SHELL="trap 'exec $SHELL' INT" ;;
-    */bash) KEEP_SHELL="trap 'case \"\$? \$BASH_COMMAND\" in \"1 exit\"*) ;; \"1 \"*) exec \"\$SHELL\" ;; esac' EXIT" ;;
+    */bash) KEEP_SHELL='function exit { set -- "${1-$?}"; SFY_EXIT=1; builtin exit "$1"; }
+trap "[ \$? = 1 ] && [ -z \"\$SFY_EXIT\" ] && exec \"\$SHELL\"" EXIT' ;;
     *) KEEP_SHELL=: ;;
 esac`
 

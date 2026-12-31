@@ -49,6 +49,8 @@ func newLaunchEnv(t *testing.T, shell string) *launchEnv {
 	// ask too, about the permissions of the completions.
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "home", ".zshrc"), nil, 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "home", ".zshenv"), []byte("skip_global_compinit=1\n"), 0o600))
+	// With a command in it, as most have: bash 5 behaves differently then.
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "home", ".bashrc"), []byte("shopt -s checkwinsize\nalias exit='exit'\n"), 0o600))
 	base := []string{
 		"HOME=" + filepath.Join(dir, "home"), "PATH=" + os.Getenv("PATH"), "SHELL=" + shell, "TERM=xterm-256color",
 		"LANG=en_US.UTF-8", "TMPDIR=" + dir, "SHELLIFY_CONFIG_DIR=" + filepath.Join(dir, "config"),
@@ -352,13 +354,17 @@ windows:
   - name: exits
     panes:
       - command: touch {dir}/exited; exit 1
+  - name: fails
+    panes:
+      - command: touch {dir}/failed; false; exit
 `)
 			e.inTerminal("launch", e.sfy+" session launch state -p demo")
 			e.clientIsOn("demo_state")
 
 			e.typed("demo_state:keeps", `echo "$PWD $FOO"`, "state", e.dir+"/work/sub kept\n")
 			e.hasFile("exited", "")
-			e.eventually("the pane that exits closed", func() bool {
+			e.hasFile("failed", "")
+			e.eventually("the panes that exit closed", func() bool {
 				out, _ := e.run(e.tested, "tmux", "list-windows", "-t", "demo_state", "-F", "#{window_name}")
 				return out == "keeps"
 			})
