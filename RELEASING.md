@@ -60,11 +60,14 @@ git commit -m "chore: release vX.Y.Z"
 
 ### 5. Tag and Push
 
-Tag only once CI has passed on `main`.
+```bash
+git push origin main
+```
+
+Wait until CI has passed on `main`, then tag that commit:
 
 ```bash
 git tag -m "chore: release vX.Y.Z" vX.Y.Z
-git push origin main
 git push origin vX.Y.Z
 ```
 
