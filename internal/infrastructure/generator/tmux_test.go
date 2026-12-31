@@ -28,7 +28,7 @@ func TestTmuxGenerator_Generate(t *testing.T) {
 
 		// Verify session creation with inline command
 		assert.Contains(t, output, `tmux new-session -d -s "proj_dev" -n "editor"`)
-		assert.Contains(t, output, "\"$SHELL\" -i -c 'nvim .\nexec \"$SHELL\"'")
+		assert.Contains(t, output, "\"$SHELL\" 'nvim .\n:'")
 
 		// Verify no send-keys for commands
 		assert.NotContains(t, output, `tmux send-keys`)
@@ -46,7 +46,7 @@ func TestTmuxGenerator_Generate(t *testing.T) {
 		assert.Contains(t, output, "tmux split-window -h")
 
 		// First pane gets inline command via new-session
-		assert.Contains(t, output, "\"$SHELL\" -i -c 'nvim .\nexec \"$SHELL\"'")
+		assert.Contains(t, output, "\"$SHELL\" 'nvim .\n:'")
 
 		// No send-keys
 		assert.NotContains(t, output, `tmux send-keys`)
@@ -121,17 +121,17 @@ func TestBuildInlineCommand(t *testing.T) {
 
 	t.Run("wraps simple command", func(t *testing.T) {
 		result := buildInlineCommand("nvim .")
-		assert.Equal(t, "\"$SHELL\" -i -c 'nvim .\nexec \"$SHELL\"'", result)
+		assert.Equal(t, "/bin/sh -c "+shellQuote(runInPane)+" "+"\"$SHELL\" 'nvim .\n:'", result)
 	})
 
 	t.Run("escapes single quotes with apostrophe trick", func(t *testing.T) {
 		result := buildInlineCommand("fettly-show-banner 'Genially Mono'")
-		assert.Equal(t, "\"$SHELL\" -i -c 'fettly-show-banner '\\''Genially Mono'\\''\nexec \"$SHELL\"'", result)
+		assert.Equal(t, "/bin/sh -c "+shellQuote(runInPane)+" "+"\"$SHELL\" 'fettly-show-banner '\\''Genially Mono'\\''\n:'", result)
 	})
 
 	t.Run("leaves double quotes as they are", func(t *testing.T) {
 		result := buildInlineCommand(`fettly-show-banner "Genially Mono"`)
-		assert.Equal(t, "\"$SHELL\" -i -c 'fettly-show-banner \"Genially Mono\"\nexec \"$SHELL\"'", result)
+		assert.Equal(t, "/bin/sh -c "+shellQuote(runInPane)+" "+"\"$SHELL\" 'fettly-show-banner \"Genially Mono\"\n:'", result)
 	})
 }
 

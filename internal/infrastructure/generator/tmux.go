@@ -54,16 +54,21 @@ func (g *TmuxGenerator) resolvePaneDir(pane *domain.Pane) string {
 	return dir
 }
 
+// runInPane runs the command $1 in the interactive shell $0 and leaves a shell open
+// after it. zsh ends with the command that Ctrl+C stops, so the shell that follows
+// is started from here, where Ctrl+C is caught.
+const runInPane = `trap : INT; "$0" -i -c "$1"; trap - INT; exec "$0"`
+
 // buildInlineCommand returns the arguments that make tmux run cmd in the user's
-// interactive shell, where their aliases are, and leave a shell open after it.
-// tmux runs several arguments as they are, with no shell of its own in between,
-// so single quotes are all it takes for cmd to arrive as it was written. The line
-// break keeps a comment or an & at its end apart from what follows.
+// interactive shell, where their aliases are. tmux runs several arguments as they
+// are, with no shell of its own in between, so single quotes are all it takes for
+// cmd to arrive as it was written. The last line keeps bash from being replaced by
+// a single command, which would not give the terminal back when stopped.
 func buildInlineCommand(cmd string) string {
 	if cmd == "" {
 		return ""
 	}
-	return `"$SHELL" -i -c ` + shellQuote(cmd+"\nexec \"$SHELL\"")
+	return "/bin/sh -c " + shellQuote(runInPane) + ` "$SHELL" ` + shellQuote(cmd+"\n:")
 }
 
 // shellQuote quotes s as a single word that the shell does not expand.

@@ -102,8 +102,8 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Install tmux
-        run: sudo apt-get update && sudo apt-get install -y tmux
+      - name: Install tmux and zsh, to launch real sessions
+        run: sudo apt-get update && sudo apt-get install -y tmux zsh
 
       - name: Run tests
         run: go test -v -race -coverprofile=coverage.out ./...

@@ -22,14 +22,16 @@ type launchEnv struct {
 	terminal []string
 }
 
-func newLaunchEnv(t *testing.T) *launchEnv {
+func newLaunchEnv(t *testing.T, shell string) *launchEnv {
 	t.Helper()
 	t.Parallel()
-	if _, err := exec.LookPath("tmux"); err != nil {
-		if os.Getenv("CI") != "" {
-			t.Fatal("tmux is needed to test the launch")
+	for _, program := range []string{"tmux", shell} {
+		if _, err := exec.LookPath(program); err != nil {
+			if os.Getenv("CI") != "" {
+				t.Fatalf("%s is needed to test the launch", program)
+			}
+			t.Skipf("%s is not installed", program)
 		}
-		t.Skip("tmux is not installed")
 	}
 
 	// Under /tmp: a socket's path has a short limit, which macOS' own temp folder goes past.
@@ -43,7 +45,7 @@ func newLaunchEnv(t *testing.T) *launchEnv {
 		require.NoError(t, os.Mkdir(filepath.Join(dir, name), 0o700))
 	}
 	base := []string{
-		"HOME=" + filepath.Join(dir, "home"), "PATH=" + os.Getenv("PATH"), "SHELL=/bin/bash", "TERM=xterm-256color",
+		"HOME=" + filepath.Join(dir, "home"), "PATH=" + os.Getenv("PATH"), "SHELL=" + shell, "TERM=xterm-256color",
 		"LANG=en_US.UTF-8", "TMPDIR=" + dir, "SHELLIFY_CONFIG_DIR=" + filepath.Join(dir, "config"),
 	}
 	e.tested = append([]string{"TMUX_TMPDIR=" + filepath.Join(dir, "tested")}, base...)
@@ -146,7 +148,7 @@ func TestLaunchGivesTheVariablesToEveryPane(t *testing.T) {
 			name = "server already running"
 		}
 		t.Run(name, func(t *testing.T) {
-			e := newLaunchEnv(t)
+			e := newLaunchEnv(t, "/bin/bash")
 			e.create(envSession)
 			if running {
 				e.must(e.tested, "tmux", "new-session", "-d", "-s", "other")
@@ -163,7 +165,7 @@ func TestLaunchGivesTheVariablesToEveryPane(t *testing.T) {
 }
 
 func TestLaunchRunsCommandsAsTyped(t *testing.T) {
-	e := newLaunchEnv(t)
+	e := newLaunchEnv(t, "/bin/bash")
 	commands := []string{
 		`X=1; echo "[$X]" '$X' "it's"`,
 		"echo `echo back` $(echo paren) \"$(echo 'nested \"quotes\"')\"",
@@ -203,7 +205,7 @@ windows:
 `
 
 func TestLaunchFromInsideTmuxSwitchesToTheSession(t *testing.T) {
-	e := newLaunchEnv(t)
+	e := newLaunchEnv(t, "/bin/bash")
 	e.create(postSession)
 	e.must(e.tested, "tmux", "new-session", "-d", "-s", "start")
 	e.inTerminal("client", "tmux attach-session -t start")
@@ -232,7 +234,7 @@ func TestLaunchFromInsideTmuxSwitchesToTheSession(t *testing.T) {
 }
 
 func TestLaunchFromOutsideRunsPostCommandsOnLeaving(t *testing.T) {
-	e := newLaunchEnv(t)
+	e := newLaunchEnv(t, "/bin/bash")
 	e.create(postSession)
 	e.inTerminal("launch", e.sfy+" session launch post -p demo")
 	e.clientIsOn("demo_post")
@@ -243,7 +245,7 @@ func TestLaunchFromOutsideRunsPostCommandsOnLeaving(t *testing.T) {
 }
 
 func TestLaunchNeedsARecentTmux(t *testing.T) {
-	e := newLaunchEnv(t)
+	e := newLaunchEnv(t, "/bin/bash")
 	e.create(postSession)
 
 	bin := filepath.Join(e.dir, "old")
@@ -257,4 +259,44 @@ func TestLaunchNeedsARecentTmux(t *testing.T) {
 	assert.Contains(t, out, "3.1c")
 	assert.Contains(t, out, "3.2")
 	assert.NoFileExists(t, filepath.Join(e.dir, "called"))
+}
+
+func TestCtrlCLeavesAShellInThePane(t *testing.T) {
+	for _, shell := range []string{"/bin/bash", "/bin/zsh"} {
+		t.Run(shell, func(t *testing.T) {
+			e := newLaunchEnv(t, shell)
+			// Without a config, zsh asks a new user to write one.
+			require.NoError(t, os.WriteFile(filepath.Join(e.dir, "home", ".zshrc"), nil, 0o600))
+			e.create(`
+name: stop
+windows:
+  - name: single
+    panes:
+      - command: sleep 100
+  - name: chain
+    panes:
+      - command: echo first && sleep 100 && touch {dir}/chain
+  - name: loop
+    panes:
+      - command: while true; do sleep 100; done
+`)
+			e.inTerminal("launch", e.sfy+" session launch stop -p demo")
+			e.clientIsOn("demo_stop")
+
+			for _, window := range []string{"single", "chain", "loop"} {
+				pane := "demo_stop:" + window
+				e.eventually(window+" running", func() bool {
+					out, _ := e.run(e.tested, "sh", "-c", `ps -o args= -t "$(tmux display-message -p -t `+pane+` '#{pane_tty}')"`)
+					return strings.Contains(out, "\nsleep 100") || strings.HasPrefix(out, "sleep 100")
+				})
+				e.must(e.tested, "tmux", "send-keys", "-t", pane, "C-c")
+				e.eventually(window+" with a shell after Ctrl+C", func() bool {
+					_, _ = e.run(e.tested, "tmux", "send-keys", "-t", pane, "touch "+e.dir+"/alive-"+window, "Enter")
+					_, err := os.Stat(filepath.Join(e.dir, "alive-"+window))
+					return err == nil
+				})
+			}
+			assert.NoFileExists(t, filepath.Join(e.dir, "chain"))
+		})
+	}
 }
