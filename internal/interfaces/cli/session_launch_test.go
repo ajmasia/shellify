@@ -129,16 +129,18 @@ name: infra
 workingDirectory: "{dir}/work"
 env:
   GREETING: hello world
+  ALL: "$TOOLS ${GREETING}"
   TOOLS: "$HOME/bin:tools"
+  HOOK: "history -a;"
 windows:
   - name: one
     panes:
-      - command: env | grep -E '^(GREETING|TOOLS|WORKING_DIR)=' | sort > {dir}/a
-      - command: env | grep -E '^(GREETING|TOOLS|WORKING_DIR)=' | sort > {dir}/b
+      - command: env | grep -E '^(ALL|GREETING|HOOK|TOOLS|WORKING_DIR)=' | sort > {dir}/a
+      - command: env | grep -E '^(ALL|GREETING|HOOK|TOOLS|WORKING_DIR)=' | sort > {dir}/b
   - name: two
     panes:
-      - command: env | grep -E '^(GREETING|TOOLS|WORKING_DIR)=' | sort > {dir}/c
-      - command: env | grep -E '^(GREETING|TOOLS|WORKING_DIR)=' | sort > {dir}/d
+      - command: env | grep -E '^(ALL|GREETING|HOOK|TOOLS|WORKING_DIR)=' | sort > {dir}/c
+      - command: env | grep -E '^(ALL|GREETING|HOOK|TOOLS|WORKING_DIR)=' | sort > {dir}/d
 `
 
 func TestLaunchGivesTheVariablesToEveryPane(t *testing.T) {
@@ -156,7 +158,7 @@ func TestLaunchGivesTheVariablesToEveryPane(t *testing.T) {
 
 			e.inTerminal("launch", e.sfy+" session launch infra -p demo")
 
-			want := "GREETING=hello world\nTOOLS=" + e.dir + "/home/bin:tools\nWORKING_DIR=" + e.dir + "/work\n"
+			want := "ALL=" + e.dir + "/home/bin:tools hello world\nGREETING=hello world\nHOOK=history -a;\nTOOLS=" + e.dir + "/home/bin:tools\nWORKING_DIR=" + e.dir + "/work\n"
 			for _, file := range []string{"a", "b", "c", "d"} {
 				e.hasFile(file, want)
 			}
@@ -261,21 +263,52 @@ func TestLaunchNeedsARecentTmux(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(e.dir, "called"))
 }
 
+var testShells = []string{"/bin/bash", "/bin/zsh"}
+
+func newShellEnv(t *testing.T, shell string) *launchEnv {
+	t.Helper()
+	e := newLaunchEnv(t, shell)
+	// Without a config, zsh asks a new user to write one.
+	require.NoError(t, os.WriteFile(filepath.Join(e.dir, "home", ".zshrc"), nil, 0o600))
+	require.NoError(t, os.Mkdir(filepath.Join(e.dir, "work", "sub"), 0o700))
+	return e
+}
+
+// ctrlC stops the sleep a pane runs, once it runs.
+func (e *launchEnv) ctrlC(pane string) {
+	e.t.Helper()
+	e.eventually(pane+" running", func() bool {
+		out, _ := e.run(e.tested, "sh", "-c", `ps -o args= -t "$(tmux display-message -p -t `+pane+` '#{pane_tty}')"`)
+		return strings.Contains("\n"+out, "\nsleep 100")
+	})
+	e.must(e.tested, "tmux", "send-keys", "-t", pane, "C-c")
+}
+
+// typed types a command in a pane until its shell, which may still be starting, runs it.
+func (e *launchEnv) typed(pane, command, file, content string) {
+	e.t.Helper()
+	e.eventually(file+" with "+content, func() bool {
+		_, _ = e.run(e.tested, "tmux", "send-keys", "-t", pane, command+" > "+filepath.Join(e.dir, file), "Enter")
+		time.Sleep(50 * time.Millisecond)
+		data, err := os.ReadFile(filepath.Join(e.dir, file))
+		return err == nil && string(data) == content
+	})
+}
+
 func TestCtrlCLeavesAShellInThePane(t *testing.T) {
-	for _, shell := range []string{"/bin/bash", "/bin/zsh"} {
+	for _, shell := range testShells {
 		t.Run(shell, func(t *testing.T) {
-			e := newLaunchEnv(t, shell)
-			// Without a config, zsh asks a new user to write one.
-			require.NoError(t, os.WriteFile(filepath.Join(e.dir, "home", ".zshrc"), nil, 0o600))
+			e := newShellEnv(t, shell)
 			e.create(`
 name: stop
+workingDirectory: "{dir}/work"
 windows:
   - name: single
     panes:
       - command: sleep 100
   - name: chain
     panes:
-      - command: echo first && sleep 100 && touch {dir}/chain
+      - command: cd sub && export FOO=kept && sleep 100 && touch {dir}/chain
   - name: loop
     panes:
       - command: while true; do sleep 100; done
@@ -283,20 +316,39 @@ windows:
 			e.inTerminal("launch", e.sfy+" session launch stop -p demo")
 			e.clientIsOn("demo_stop")
 
-			for _, window := range []string{"single", "chain", "loop"} {
-				pane := "demo_stop:" + window
-				e.eventually(window+" running", func() bool {
-					out, _ := e.run(e.tested, "sh", "-c", `ps -o args= -t "$(tmux display-message -p -t `+pane+` '#{pane_tty}')"`)
-					return strings.Contains(out, "\nsleep 100") || strings.HasPrefix(out, "sleep 100")
-				})
-				e.must(e.tested, "tmux", "send-keys", "-t", pane, "C-c")
-				e.eventually(window+" with a shell after Ctrl+C", func() bool {
-					_, _ = e.run(e.tested, "tmux", "send-keys", "-t", pane, "touch "+e.dir+"/alive-"+window, "Enter")
-					_, err := os.Stat(filepath.Join(e.dir, "alive-"+window))
-					return err == nil
-				})
+			for window, want := range map[string]string{"single": "/work -\n", "chain": "/work/sub kept\n", "loop": "/work -\n"} {
+				e.ctrlC("demo_stop:" + window)
+				e.typed("demo_stop:"+window, `echo "$PWD ${FOO:--}"`, "after-"+window, e.dir+want)
 			}
 			assert.NoFileExists(t, filepath.Join(e.dir, "chain"))
+		})
+	}
+}
+
+func TestTheShellKeepsWhatTheCommandDid(t *testing.T) {
+	for _, shell := range testShells {
+		t.Run(shell, func(t *testing.T) {
+			e := newShellEnv(t, shell)
+			e.create(`
+name: state
+workingDirectory: "{dir}/work"
+windows:
+  - name: keeps
+    panes:
+      - command: cd sub && export FOO=kept
+  - name: exits
+    panes:
+      - command: touch {dir}/exited; exit
+`)
+			e.inTerminal("launch", e.sfy+" session launch state -p demo")
+			e.clientIsOn("demo_state")
+
+			e.typed("demo_state:keeps", `echo "$PWD $FOO"`, "state", e.dir+"/work/sub kept\n")
+			e.hasFile("exited", "")
+			e.eventually("the pane that exits closed", func() bool {
+				out, _ := e.run(e.tested, "tmux", "list-windows", "-t", "demo_state", "-F", "#{window_name}")
+				return out == "keeps"
+			})
 		})
 	}
 }

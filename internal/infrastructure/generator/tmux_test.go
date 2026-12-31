@@ -28,7 +28,7 @@ func TestTmuxGenerator_Generate(t *testing.T) {
 
 		// Verify session creation with inline command
 		assert.Contains(t, output, `tmux new-session -d -s "proj_dev" -n "editor"`)
-		assert.Contains(t, output, "\"$SHELL\" 'nvim .\n:'")
+		assert.Contains(t, output, buildInlineCommand("nvim ."))
 
 		// Verify no send-keys for commands
 		assert.NotContains(t, output, `tmux send-keys`)
@@ -46,7 +46,7 @@ func TestTmuxGenerator_Generate(t *testing.T) {
 		assert.Contains(t, output, "tmux split-window -h")
 
 		// First pane gets inline command via new-session
-		assert.Contains(t, output, "\"$SHELL\" 'nvim .\n:'")
+		assert.Contains(t, output, buildInlineCommand("nvim ."))
 
 		// No send-keys
 		assert.NotContains(t, output, `tmux send-keys`)
@@ -115,24 +115,17 @@ func TestTmuxGenerator_Generate(t *testing.T) {
 }
 
 func TestBuildInlineCommand(t *testing.T) {
-	t.Run("returns empty for empty command", func(t *testing.T) {
-		assert.Equal(t, "", buildInlineCommand(""))
-	})
+	assert.Equal(t, "", buildInlineCommand(""))
 
-	t.Run("wraps simple command", func(t *testing.T) {
-		result := buildInlineCommand("nvim .")
-		assert.Equal(t, "/bin/sh -c "+shellQuote(runInPane)+" "+"\"$SHELL\" 'nvim .\n:'", result)
-	})
+	// What each command does in a real pane is tested with the launch, in the cli package.
+	result := buildInlineCommand(`banner 'one' "two"`)
+	assert.Equal(t, `"$SHELL" -i -c "$KEEP_SHELL"'`+"\n"+`banner '\''one'\'' "two"`+"\nexec '\"$SHELL\"", result)
+}
 
-	t.Run("escapes single quotes with apostrophe trick", func(t *testing.T) {
-		result := buildInlineCommand("fettly-show-banner 'Genially Mono'")
-		assert.Equal(t, "/bin/sh -c "+shellQuote(runInPane)+" "+"\"$SHELL\" 'fettly-show-banner '\\''Genially Mono'\\''\n:'", result)
-	})
-
-	t.Run("leaves double quotes as they are", func(t *testing.T) {
-		result := buildInlineCommand(`fettly-show-banner "Genially Mono"`)
-		assert.Equal(t, "/bin/sh -c "+shellQuote(runInPane)+" "+"\"$SHELL\" 'fettly-show-banner \"Genially Mono\"\n:'", result)
-	})
+func TestExportOrder(t *testing.T) {
+	assert.Equal(t, []string{"C", "B", "A", "D"}, exportOrder(map[string]string{"A": "$B/x", "B": "${C}", "C": "1", "D": "$HOME"}))
+	assert.Equal(t, []string{"PATH"}, exportOrder(map[string]string{"PATH": "bin:$PATH"}))
+	assert.Len(t, exportOrder(map[string]string{"A": "$B", "B": "$A"}), 2)
 }
 
 func TestTmuxGenerator_Name(t *testing.T) {
