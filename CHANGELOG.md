@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- The HTTP API only answers requests from its own GUI and from tools on the same machine: a foreign `Host` or `Origin` gets a 403, and changes must be sent as `application/json`
+
+### Changed
+
+- `sfy server -H` only accepts `localhost`, `127.0.0.1` and `::1`; use an SSH tunnel to reach the server from another machine
+
 ## [0.10.5] - 2026-05-22
 
 ### Changed

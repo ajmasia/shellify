@@ -25,7 +25,6 @@ func (s *Server) setupRouter() {
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Timeout(30 * time.Second))
-	r.Use(CORSMiddleware())
 
 	// API routes
 	r.Route("/api", s.apiRoutes)
@@ -41,6 +40,8 @@ func (s *Server) setupRouter() {
 }
 
 func (s *Server) apiRoutes(r chi.Router) {
+	r.Use(localOnly)
+
 	projectHandler := handlers.NewProjectHandler(s.projectSvc, s.sessionSvc)
 	sessionHandler := handlers.NewSessionHandler(s.sessionSvc, s.launcherSvc)
 	settingsHandler := handlers.NewSettingsHandler(s.storage)

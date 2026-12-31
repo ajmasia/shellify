@@ -2,9 +2,10 @@ package http
 
 import (
 	"context"
-	"fmt"
 	"log"
+	"net"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -61,7 +62,7 @@ func New(
 
 // Start starts the HTTP server.
 func (s *Server) Start() error {
-	addr := fmt.Sprintf("%s:%d", s.config.Host, s.config.Port)
+	addr := s.Addr()
 
 	s.httpServer = &http.Server{
 		Addr:         addr,
@@ -85,5 +86,5 @@ func (s *Server) Shutdown(ctx context.Context) error {
 
 // Addr returns the server address.
 func (s *Server) Addr() string {
-	return fmt.Sprintf("%s:%d", s.config.Host, s.config.Port)
+	return net.JoinHostPort(s.config.Host, strconv.Itoa(s.config.Port))
 }
