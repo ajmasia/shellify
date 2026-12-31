@@ -45,6 +45,10 @@ func newLaunchEnv(t *testing.T, shell string) *launchEnv {
 	for _, name := range []string{"home", "work", "tested", "terminal"} {
 		require.NoError(t, os.Mkdir(filepath.Join(dir, name), 0o700))
 	}
+	// Without a config, zsh asks a new user to write one. The global one of Ubuntu may
+	// ask too, about the permissions of the completions.
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "home", ".zshrc"), nil, 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "home", ".zshenv"), []byte("skip_global_compinit=1\n"), 0o600))
 	base := []string{
 		"HOME=" + filepath.Join(dir, "home"), "PATH=" + os.Getenv("PATH"), "SHELL=" + shell, "TERM=xterm-256color",
 		"LANG=en_US.UTF-8", "TMPDIR=" + dir, "SHELLIFY_CONFIG_DIR=" + filepath.Join(dir, "config"),
@@ -269,8 +273,6 @@ var testShells = []string{"/bin/bash", "/bin/zsh"}
 func newShellEnv(t *testing.T, shell string) *launchEnv {
 	t.Helper()
 	e := newLaunchEnv(t, shell)
-	// Without a config, zsh asks a new user to write one.
-	require.NoError(t, os.WriteFile(filepath.Join(e.dir, "home", ".zshrc"), nil, 0o600))
 	require.NoError(t, os.Mkdir(filepath.Join(e.dir, "work", "sub"), 0o700))
 	return e
 }
@@ -325,11 +327,7 @@ windows:
 			e.inTerminal("launch", e.sfy+" session launch stop -p demo")
 			e.clientIsOn("demo_stop")
 
-			shells := map[string]string{"single": "/work -\n", "chain": "/work/sub kept\n", "cleanup": "/work -\n", "fg": "/work -\n"}
-			if shell == "/bin/zsh" {
-				// bash ends with the loop, and the pane closes.
-				shells["loop"] = "/work -\n"
-			}
+			shells := map[string]string{"single": "/work -\n", "chain": "/work/sub kept\n", "cleanup": "/work -\n", "fg": "/work -\n", "loop": "/work -\n"}
 			for window, want := range shells {
 				e.ctrlC("demo_stop:" + window)
 				e.typed("demo_stop:"+window, `echo "$PWD ${FOO:--}"`, "after-"+window, e.dir+want)
@@ -353,7 +351,7 @@ windows:
       - command: cd sub && export FOO=kept
   - name: exits
     panes:
-      - command: touch {dir}/exited; exit
+      - command: touch {dir}/exited; exit 1
 `)
 			e.inTerminal("launch", e.sfy+" session launch state -p demo")
 			e.clientIsOn("demo_state")

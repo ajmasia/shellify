@@ -56,11 +56,14 @@ func (g *TmuxGenerator) resolvePaneDir(pane *domain.Pane) string {
 }
 
 // keepShell sets what each pane's shell runs before its command, so that Ctrl+C
-// stops the command and leaves a shell. bash goes on to the next line by itself, but
-// zsh ends with the command, and the pane closes. A loop still ends bash: the ways to
-// avoid it also skip what follows a server that closes in order, or turn off fg.
+// stops the command and leaves a shell instead of closing the pane. zsh always ends with
+// the command. bash ends with some, which depend on its version: it then runs its EXIT
+// trap with status 1, as an exit 1 in the command does, and that one has to close the pane.
+//
+// Neither touches what follows a server that closes in order on Ctrl+C, nor fg.
 const keepShell = `case "$SHELL" in
     */zsh) KEEP_SHELL="trap 'exec $SHELL' INT" ;;
+    */bash) KEEP_SHELL="trap 'case \"\$? \$BASH_COMMAND\" in \"1 exit\"*) ;; \"1 \"*) exec \"\$SHELL\" ;; esac' EXIT" ;;
     *) KEEP_SHELL=: ;;
 esac`
 
