@@ -24,3 +24,15 @@ func TestSessionListsAreEmptyNotNull(t *testing.T) {
 		assert.JSONEq(t, empty, res.Body.String(), path)
 	}
 }
+
+func TestBackupAndRestoreOfNothingGiveEmptyLists(t *testing.T) {
+	s, projects := newTestServer(t)
+	project, err := projects.CreateProject("demo", "")
+	require.NoError(t, err)
+
+	json := http.Header{"Content-Type": {"application/json"}}
+	path := "/api/projects/" + project.ID
+
+	assert.Contains(t, send(s, "POST", path+"/backup", localHost, json, "").Body.String(), `"sessions":[]`)
+	assert.Contains(t, send(s, "POST", path+"/restore", localHost, json, `{"sessions":[]}`).Body.String(), `"ids":[]`)
+}
