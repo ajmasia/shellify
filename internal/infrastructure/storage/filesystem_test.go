@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -275,4 +276,21 @@ func TestStorage_Sessions(t *testing.T) {
 		err := storage.DeleteSession(project.ID, "non-existent")
 		assert.ErrorIs(t, err, domain.ErrSessionNotFound)
 	})
+}
+
+func TestListSessionsCountsWindows(t *testing.T) {
+	t.Setenv("SHELLIFY_CONFIG_DIR", t.TempDir())
+	store, err := NewStorage()
+	require.NoError(t, err)
+	project, err := store.CreateProject(domain.Project{Name: "demo"})
+	require.NoError(t, err)
+
+	// As saved before the list had the count: only the session itself has the windows.
+	file := store.paths.SessionFile(project.ID, "old")
+	require.NoError(t, os.WriteFile(file, []byte(`{"id":"old","name":"old","session":{"id":"old","name":"old","windows":[{"id":"w1"},{"id":"w2"}]}}`), 0o600))
+
+	sessions, err := store.ListSessions(project.ID)
+	require.NoError(t, err)
+	require.Len(t, sessions, 1)
+	assert.Equal(t, 2, sessions[0].WindowCount)
 }

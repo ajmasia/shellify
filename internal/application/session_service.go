@@ -93,7 +93,7 @@ func (s *SessionService) ListAllSessions() ([]SessionWithProject, error) {
 		return nil, err
 	}
 
-	var result []SessionWithProject
+	result := []SessionWithProject{}
 	for _, project := range projects {
 		sessions, err := s.sessionRepo.ListSessions(project.ID)
 		if err != nil {

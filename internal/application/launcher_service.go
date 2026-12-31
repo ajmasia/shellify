@@ -175,7 +175,7 @@ func (s *LauncherService) ListRunningSessions() ([]RunningSession, error) {
 		return nil, err
 	}
 
-	var result []RunningSession
+	result := []RunningSession{}
 	for _, project := range projects {
 		sessions, err := s.sessionRepo.ListSessions(project.ID)
 		if err != nil {
